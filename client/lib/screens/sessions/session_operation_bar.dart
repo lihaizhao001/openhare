@@ -1,3 +1,4 @@
+import 'package:client/screens/desktop_frame.dart';
 import 'package:client/models/instances.dart';
 import 'package:client/models/sessions.dart';
 import 'package:client/screens/settings/settings.dart';
@@ -395,58 +396,92 @@ class SessionOpBar extends ConsumerWidget {
     if (model == null) {
       return Container(
         constraints: BoxConstraints(maxHeight: height),
-        child: const Spacer(),
+        child: const SizedBox.shrink(),
       );
     }
 
+    final result = ref.watch(selectedSQLResultProvider);
     return Container(
-      constraints: BoxConstraints(maxHeight: height),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.start,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(width: 2), // 将分割线与code editor linenumber 的分割线对齐
-          RectangleIconButton(
-            size: kIconButtonSizeMedium,
-            iconSize: kIconSizeMedium - 2, // 将icon调小点，与其他icon视觉上大小类似
-            padding: 4,
-            tooltip: AppLocalizations.of(context)!.button_tooltip_metadata_tree,
-            icon: Icons.account_tree_outlined,
-            backgroundColor: sessionDrawer.isMetadataTreeOpen
-                ? Theme.of(context)
-                      .colorScheme
-                      .primaryContainer // 元数据tree页面 icon 背景色
-                : null,
-            onPressed: () {
-              ref.read(sessionDrawerServicesProvider(sessionDrawer.sessionId).notifier).toggleMetadataTree();
-            },
-          ),
-          divider(context),
-          // schema list
-          SchemaBar(
-            instanceId: model.instanceId,
-            connId: model.connId,
-            disable: !SQLConnectState.isIdle(model.state),
-            currentSchema: model.currentSchema,
-          ),
-          // connect
-          connectWidget(context, ref, model),
-          // execute
-          executeWidget(context, ref, model),
-          executeAddWidget(context, ref, model),
-          if (sessionOpBarSupportsExplain(model)) explainWidget(context, ref, model),
-          exportDataWidget(context, ref, model),
-          taskOverviewWidget(context, ref, model),
-          SessionConfigBar(model: model),
-          saveWidget(context, ref, model),
-          // 快捷键查看
-          RectangleIconButton.medium(
-            tooltip: AppLocalizations.of(context)!.settings_shortcut_all_dialog_title,
-            icon: Icons.keyboard_rounded,
-            onPressed: () => showSqlEditorShortcutsDialog(context, ref),
-          ),
-          const Expanded(child: SessionDrawerBar()),
-        ],
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
+      height: 54,
+      alignment: Alignment.centerLeft,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            SizedBox(width: 2), // 将分割线与code editor linenumber 的分割线对齐
+            RectangleIconButton(
+              size: kIconButtonSizeMedium,
+              iconSize: kIconSizeMedium - 2, // 将icon调小点，与其他icon视觉上大小类似
+              padding: 4,
+              tooltip: AppLocalizations.of(context)!.button_tooltip_metadata_tree,
+              icon: Icons.account_tree_outlined,
+              backgroundColor: sessionDrawer.isMetadataTreeOpen
+                  ? Theme.of(context)
+                        .colorScheme
+                        .primaryContainer // 元数据tree页面 icon 背景色
+                  : null,
+              onPressed: () {
+                ref.read(sessionDrawerServicesProvider(sessionDrawer.sessionId).notifier).toggleMetadataTree();
+              },
+            ),
+            divider(context),
+            TextButton.icon(
+              icon: const Icon(Icons.play_arrow, size: 19, color: Colors.green),
+              label: Text(desktopLabel(context, '运行', 'Run')),
+              onPressed: () =>
+                  sessionOpBarRunExecute(context: context, ref: ref, model: model, codeController: codeController),
+            ),
+            if (result?.canKill == true && result?.connId != null && SQLConnectState.isBusy(model.state))
+              TextButton.icon(
+                icon: const Icon(Icons.stop, color: Colors.red, size: 17),
+                label: Text(desktopLabel(context, '停止', 'Stop')),
+                onPressed: () => ref.read(sessionConnsServicesProvider.notifier).killQuery(result!.connId!),
+              ),
+            executeAddWidget(context, ref, model),
+            if (sessionOpBarSupportsExplain(model))
+              TextButton.icon(
+                icon: const Icon(Icons.find_in_page_outlined, size: 17),
+                label: Text(desktopLabel(context, '解释', 'Explain')),
+                onPressed: () =>
+                    sessionOpBarExplain(context: context, ref: ref, model: model, codeController: codeController),
+              ),
+            divider(context),
+            // schema list
+            SchemaBar(
+              instanceId: model.instanceId,
+              connId: model.connId,
+              disable: !SQLConnectState.isIdle(model.state),
+              currentSchema: model.currentSchema,
+            ),
+            // connect
+            connectWidget(context, ref, model),
+            taskOverviewWidget(context, ref, model),
+            Text(
+              '${model.config.queryLimit} ${desktopLabel(context, "行", "rows")}',
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
+            SessionConfigBar(model: model),
+            saveWidget(context, ref, model),
+            // 快捷键查看
+            RectangleIconButton.medium(
+              tooltip: AppLocalizations.of(context)!.settings_shortcut_all_dialog_title,
+              icon: Icons.keyboard_rounded,
+              onPressed: () => showSqlEditorShortcutsDialog(context, ref),
+            ),
+            RectangleIconButton.medium(
+              icon: Icons.view_sidebar_outlined,
+              tooltip: AppLocalizations.of(context)!.button_tooltip_sql_result,
+              onPressed: () {
+                final s = ref.read(sessionDrawerServicesProvider(model.sessionId).notifier);
+                s.showSQLResult();
+                s.showRightPage();
+              },
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -509,7 +544,7 @@ class _SchemaBarState extends ConsumerState<SchemaBar> {
         onEnter: canOpen ? (_) => setState(() => isEnter = true) : null,
         onExit: canOpen ? (_) => setState(() => isEnter = false) : null,
         child: Container(
-          height: 26,
+          height: 32,
           padding: const EdgeInsets.fromLTRB(kSpacingTiny, 0, kSpacingTiny, 0),
           decoration: BoxDecoration(
             color: (canOpen && isEnter) ? Theme.of(context).colorScheme.surfaceContainerLow : null, // schema 框鼠标移入的颜色
@@ -839,7 +874,7 @@ class SessionDrawerBar extends ConsumerWidget {
           ),
           const SizedBox(width: kSpacingSmall),
           RectangleIconButton.medium(
-            icon: model.isRightPageOpen ? Icons.menu : Icons.menu_open,
+            icon: Icons.close,
             iconColor: Theme.of(context).colorScheme.onSurface, // 关闭drawer页面 icon 颜色
             onPressed: () => services.hideRightPage(),
           ),

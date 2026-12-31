@@ -46,7 +46,7 @@ class _SQLEditorState extends ConsumerState<SQLEditor> {
     final completionCtrl = ref.read(sessionSqlCompletionProvider.notifier);
 
     final textStyle = GoogleFonts.robotoMono(
-      textStyle: Theme.of(context).textTheme.bodyMedium,
+      textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontSize: 17, height: 1.5),
       color: Theme.of(context).colorScheme.onSurface,
       letterSpacing: 0,
     );

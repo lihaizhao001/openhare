@@ -1,4 +1,14 @@
 {
+  "mysql_ca_file": "CA certificate (optional)",
+  "mysql_ca_pick": "Choose the CA certificate from your administrator or database provider",
+  "mysql_ca_hint": "Select your database provider’s CA certificate in the basic settings and test again.",
+  "copy_connection_error": "Copy full error message",
+  "mysql_tls_mode": "SSL/TLS mode",
+  "mysql_tls_disabled": "Disabled",
+  "mysql_tls_preferred": "Preferred (no verification, allows plaintext)",
+  "mysql_tls_skip_verify": "Required (no certificate verification)",
+  "mysql_tls_verify_ca": "Verify CA (no hostname check)",
+  "mysql_tls_verify": "Verify identity (CA and hostname)",
   "settings": "Settings",
   "@settings": {
     "description": "Settings"

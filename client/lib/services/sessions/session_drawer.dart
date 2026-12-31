@@ -15,7 +15,7 @@ class SessionDrawerServices extends _$SessionDrawerServices {
       sqlResult: null,
       sqlColumn: null,
       showRecord: false,
-      isRightPageOpen: true,
+      isRightPageOpen: false,
       isMetadataTreeOpen: true,
     );
   }

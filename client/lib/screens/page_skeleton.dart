@@ -1,7 +1,6 @@
-import 'package:client/screens/app.dart';
+import 'package:client/screens/desktop_frame.dart';
 import 'package:client/widgets/const.dart';
 import 'package:flutter/material.dart';
-import 'package:sql_editor/re_editor.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:bitsdojo_window/bitsdojo_window.dart';
 import 'package:client/widgets/divider.dart';
@@ -83,45 +82,24 @@ class PageSkeleton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ScaffoldWithNavRail(
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest, // 全局背景色
-        child: Row(
-          children: [
-            const PixelVerticalDivider(),
-            Expanded(
-              child: Column(
-                children: [
-                  MoveWindows(
-                    child: Container(
-                      color: Theme.of(context).colorScheme.surfaceContainerLowest, // header 背景色
-                      height: tabbarHeight,
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: topBar ?? const SizedBox.expand(),
-                          ),
-                          const SizedBox(width: kSpacingLarge), // 顶部 tab 空部分空间, 防止无法拖动窗口.
-                          if (!kIsMacOS) const WindowButtons(),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const PixelDivider(),
-                  Expanded(
-                    child: child,
-                  ),
-                  const PixelDivider(),
-                  Container(
-                    height: bottomBarHeight,
-                    color: Theme.of(context).colorScheme.surfaceContainerLowest, // bottom 背景色
-                    child: bottomBar,
-                  ),
-                ],
-              ),
+    final cs = Theme.of(context).colorScheme;
+    return DesktopFrame(
+      child: Column(
+        children: [
+          if (topBar != null) ...[
+            Container(height: tabbarHeight, color: cs.surfaceContainer, child: topBar),
+            const PixelDivider(),
+          ],
+          Expanded(child: child),
+          if (bottomBar != null) ...[
+            const PixelDivider(),
+            Container(
+              height: MediaQuery.sizeOf(context).height >= 800 ? 44 : bottomBarHeight,
+              color: cs.surfaceContainer,
+              child: bottomBar,
             ),
           ],
-        ),
+        ],
       ),
     );
   }

@@ -63,7 +63,11 @@ class ConnectionWrapper extends BaseConnection {
       }
       final inner = switch (type) {
         DatabaseType.mysql =>
-          await MySQLConnection.open(meta: wireMeta, schema: schema),
+          await MySQLConnection.open(
+            meta: wireMeta,
+            schema: schema,
+            tlsServerName: tunnel == null ? null : meta.getHost(),
+          ),
         DatabaseType.pg =>
           await PGConnection.open(meta: wireMeta, schema: schema),
         DatabaseType.oracle =>
@@ -334,6 +338,18 @@ List<ConnectionMeta> connectionMetas = [
       SshTunnelMeta(group: settingMetaGroupSshTunnel),
       UserMeta(),
       PasswordMeta(),
+      CustomMeta(
+        name: MySQLConnection.tlsModeKey,
+        type: SettingMetaType.enumValue,
+        group: settingMetaGroupBase,
+        defaultValue: 'preferred',
+        enumValues: const ['preferred', 'skip-verify', 'verify-ca', 'verify', 'disabled'],
+      ),
+      CustomMeta(
+        name: MySQLConnection.caFileKey,
+        type: SettingMetaType.text,
+        group: settingMetaGroupBase,
+      ),
       DescMeta(),
     ],
     initQuerys: [

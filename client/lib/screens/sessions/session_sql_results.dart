@@ -1,12 +1,11 @@
+import 'package:client/screens/desktop_frame.dart';
 import 'package:client/models/sessions.dart';
 import 'package:client/services/sessions/session_conn.dart';
 import 'package:client/services/sessions/session_drawer.dart';
 import 'package:client/services/sessions/session_sql_result.dart';
 import 'package:client/widgets/const.dart';
 import 'package:client/widgets/data_grid.dart';
-import 'package:client/widgets/empty.dart';
 import 'package:client/widgets/loading.dart';
-import 'package:client/widgets/tooltip.dart';
 import 'package:db_driver/db_driver.dart';
 import 'package:flutter/material.dart';
 import 'package:client/widgets/tab_widget.dart';
@@ -22,53 +21,81 @@ class SqlResultTables extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     SessionSQLResultsModel? model = ref.watch(selectedSQLResultTabProvider);
     CommonTabStyle style = CommonTabStyle(
-      maxWidth: 100,
+      maxWidth: 132,
       minWidth: 90,
       labelAlign: TextAlign.center,
       color: Theme.of(context).colorScheme.surfaceContainerLow, // sql result tab 的背景色
-      selectedColor: Theme.of(context).colorScheme.surfaceContainerHigh, // sql result tab 的选中颜色
+      selectedColor: Theme.of(context).colorScheme.surfaceContainerLowest, // sql result tab 的选中颜色
       hoverColor: Theme.of(context).colorScheme.surfaceContainer, // sql result tab 的鼠标移入色
     );
 
     Widget tab = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        Expanded(
-          child: CommonTabBar(
-            height: 36,
-            tabStyle: style,
-            onReorder: (oldIndex, newIndex) {
-              final sqlResultsServices = ref.read(sQLResultsServicesProvider.notifier);
+        if (model == null || model.results.isEmpty)
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                alignment: Alignment.center,
+                width: 100,
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerLowest,
+                  border: Border(bottom: BorderSide(width: 2, color: Theme.of(context).colorScheme.primary)),
+                ),
+                child: Text(
+                  desktopLabel(context, '结果', 'Results'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ),
+          )
+        else
+          Expanded(
+            child: CommonTabBar(
+              height: 36,
+              tabStyle: style,
+              onReorder: (oldIndex, newIndex) {
+                final sqlResultsServices = ref.read(sQLResultsServicesProvider.notifier);
 
-              sqlResultsServices.reorderSQLResult(model!.sessionId, oldIndex, newIndex);
-            },
-            tabs: (model != null)
-                ? [
-                    for (var i = 0; i < model.results.length; i++)
-                      CommonTabWrap(
-                        label: "${model.results[i].resultId.value}",
-                        selected: model.results[i] == model.selected,
-                        onTap: () {
-                          final sqlResultsServices = ref.read(sQLResultsServicesProvider.notifier);
+                sqlResultsServices.reorderSQLResult(model.sessionId, oldIndex, newIndex);
+              },
+              tabs: [
+                for (var i = 0; i < model.results.length; i++)
+                  CommonTabWrap(
+                    label: "${desktopLabel(context, '结果', 'Result')} ${model.results[i].resultId.value}",
+                    selected: model.results[i] == model.selected,
+                    onTap: () {
+                      final sqlResultsServices = ref.read(sQLResultsServicesProvider.notifier);
 
-                          sqlResultsServices.selectSQLResult(model.results[i].resultId);
-                        },
-                        onDeleted: () {
-                          final sqlResultsServices = ref.read(sQLResultsServicesProvider.notifier);
-                          sqlResultsServices.deleteSQLResult(model.results[i].resultId);
-                        },
-                        avatar: (model.results[i] != model.selected && model.results[i].state == SQLExecuteState.init)
-                            ? const Loading.small()
-                            : const Icon(
-                                size: kIconSizeSmall,
-                                Icons.grid_on,
-                              ),
-                      ),
-                  ]
-                : [],
+                      sqlResultsServices.selectSQLResult(model.results[i].resultId);
+                    },
+                    onDeleted: () {
+                      final sqlResultsServices = ref.read(sQLResultsServicesProvider.notifier);
+                      sqlResultsServices.deleteSQLResult(model.results[i].resultId);
+                    },
+                    avatar: (model.results[i] != model.selected && model.results[i].state == SQLExecuteState.init)
+                        ? const Loading.small()
+                        : const Icon(
+                            size: kIconSizeSmall,
+                            Icons.grid_on,
+                          ),
+                  ),
+              ],
+            ),
+          ),
+        if (model?.selected != null) const _ResultStats(),
+        ValueListenableBuilder<bool>(
+          valueListenable: ref.watch(selectedSessionControllerProvider).expandResults,
+          builder: (context, full, _) => IconButton(
+            tooltip: full
+                ? desktopLabel(context, '返回编辑器', 'Show editor')
+                : desktopLabel(context, '展开结果', 'Expand results'),
+            icon: Icon(full ? Icons.fullscreen_exit : Icons.fullscreen, size: 19),
+            onPressed: () => ref.read(selectedSessionControllerProvider).expandResults.value = !full,
           ),
         ),
-        const SizedBox(width: kSpacingTiny / 2),
       ],
     );
 
@@ -81,10 +108,10 @@ class SqlResultTables extends ConsumerWidget {
             children: [
               Container(
                 alignment: Alignment.centerLeft,
-                constraints: const BoxConstraints(maxHeight: 32),
+                color: Theme.of(context).colorScheme.surfaceContainerLow,
+                height: 36,
                 child: tab,
               ),
-              const SizedBox(height: kSpacingTiny),
               const PixelDivider(),
               const Expanded(child: SqlResultTable()),
             ],
@@ -111,6 +138,7 @@ class SqlResultTable extends ConsumerWidget {
           context: context,
           name: column.name,
           dataType: column.dataType(),
+          dataAlignment: column.dataType() == DataType.number ? Alignment.centerRight : Alignment.centerLeft,
           cells: <DataGridCell>[
             for (int j = 0; j < rows.length; j++)
               DataGridCell(
@@ -124,12 +152,19 @@ class SqlResultTable extends ConsumerWidget {
   }
 
   Widget buildEmptyBody(BuildContext context) {
-    return EmptyPage(
-      child: Text(
-        AppLocalizations.of(context)!.display_msg_no_data,
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant), // 没有数据时显示的文字颜色
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.table_chart_outlined, size: 36, color: Theme.of(context).colorScheme.outline),
+          const SizedBox(height: 10),
+          Text(
+            AppLocalizations.of(context)!.display_msg_no_data,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant), // 没有数据时显示的文字颜色
+          ),
+        ],
       ),
     );
   }
@@ -164,7 +199,11 @@ class SqlResultTable extends ConsumerWidget {
               color: Theme.of(context).colorScheme.errorContainer, // SQL执行错误时图标颜色
             ),
             const SizedBox(height: kSpacingMedium),
-            TooltipText(text: '${model.error}${model.query}'),
+            Flexible(
+              child: SingleChildScrollView(
+                child: SelectableText([model.error, model.query].whereType<String>().join('\n')),
+              ),
+            ),
           ],
         ),
       ),
@@ -236,26 +275,7 @@ class SqlResultTable extends ConsumerWidget {
       if (model.data!.columns.isEmpty) {
         return buildSuccessBody(context);
       }
-      final controller = SQLResultController.sqlResultController(
-        model.resultId,
-        () => DataGridController(
-          columns: buildColumns(context, model.data!.columns, model.data!.rows),
-        ),
-      );
-      return DataGrid(
-        key: ValueKey(model.resultId),
-        controller: controller.controller,
-        horizontalScrollGroup: controller.horizontalScrollGroup,
-        verticalScrollGroup: controller.verticalScrollGroup,
-        onCellTap: (postion) {
-          ref
-              .read(sessionDrawerServicesProvider(model.resultId.sessionId).notifier)
-              .showSQLResult(
-                result: model.data!.rows[postion.rowIndex].values[postion.columnIndex],
-                column: model.data!.rows[postion.rowIndex].columns[postion.columnIndex],
-              );
-        },
-      );
+      return ResultBrowser(key: ObjectKey(model.data!), model: model);
     } else if (model.state == SQLExecuteState.error) {
       return buildErrorBody(context, model);
     } else if (model.state == SQLExecuteState.cancel) {
@@ -263,5 +283,264 @@ class SqlResultTable extends ConsumerWidget {
     } else {
       return buildWaitingBody(context, ref, model);
     }
+  }
+}
+
+class _ResultStats extends ConsumerWidget {
+  const _ResultStats();
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final r = ref.watch(selectedSQLResultProvider);
+    if (r?.data == null) return const SizedBox.shrink();
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.check_circle, size: 15, color: Colors.green),
+        const SizedBox(width: 5),
+        Text(
+          '${r!.data!.rows.length} ${desktopLabel(context, "行", "rows")} · ${r.executeTime?.inMilliseconds ?? 0} ms',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+    );
+  }
+}
+
+class ResultBrowser extends ConsumerStatefulWidget {
+  const ResultBrowser({super.key, required this.model});
+  final SQLResultDetailModel model;
+  @override
+  ConsumerState<ResultBrowser> createState() => _ResultBrowserState();
+}
+
+class _ResultBrowserState extends ConsumerState<ResultBrowser> {
+  int page = 0;
+  int size = 100;
+  int? sort;
+  bool descending = false;
+  String filter = '';
+  List<QueryResultRow>? filtered;
+  DataGridController? grid;
+  int section = 0;
+  List<QueryResultRow> get records {
+    if (filtered != null) return filtered!;
+    final rows = widget.model.data!.rows;
+    if (filter.isEmpty && sort == null) return rows;
+    final matches = rows
+        .where((row) => filter.isEmpty || row.values.any((v) => v.getString()?.toLowerCase().contains(filter) ?? false))
+        .toList();
+    final index = sort;
+    if (index != null) {
+      final numeric = widget.model.data!.columns[index].dataType() == DataType.number;
+      matches.sort((a, b) {
+        final x = a.values[index].getString() ?? '';
+        final y = b.values[index].getString() ?? '';
+        final n = numeric ? num.tryParse(x) : null;
+        final m = numeric ? num.tryParse(y) : null;
+        final comparison = n != null && m != null
+            ? n.compareTo(m)
+            : n != null
+            ? 1
+            : m != null
+            ? -1
+            : x.compareTo(y);
+        return descending ? -comparison : comparison;
+      });
+    }
+    return filtered = matches;
+  }
+
+  void change({int next = 0, bool reset = false}) {
+    setState(() {
+      if (reset) filtered = null;
+      page = next;
+      grid?.dispose();
+      grid = null;
+    });
+  }
+
+  @override
+  void dispose() {
+    grid?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: _body);
+
+  Widget _body(BuildContext context, BoxConstraints box) {
+    final model = widget.model;
+    final data = model.data!;
+    final columns = data.columns;
+    String t(String zh, String en) => desktopLabel(context, zh, en);
+    final rows = records;
+    final start = page * size;
+    final visible = rows.skip(start).take(size).toList();
+    final pages = rows.isEmpty ? 1 : (rows.length + size - 1) ~/ size;
+    if (grid == null) {
+      final fields = const SqlResultTable().buildColumns(context, columns, visible);
+      final total = fields.fold<double>(0, (sum, field) => sum + field.size.width);
+      if (fields.isNotEmpty && box.hasBoundedWidth) {
+        final extra = (box.maxWidth - 52 - tablePadding - total) / fields.length;
+        if (extra > 0) {
+          for (final field in fields) {
+            field.size.width += extra;
+          }
+        }
+      }
+      grid = DataGridController(columns: fields);
+    }
+    final wide = box.maxWidth > 950;
+    final firstPage = (page - 2).clamp(0, pages > 5 ? pages - 5 : 0);
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Container(
+          height: 42,
+          alignment: Alignment.centerLeft,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (final (i, label) in [t('数据', 'Data'), t('结构', 'Columns'), 'SQL'].indexed)
+                  TextButton(
+                    style: TextButton.styleFrom(foregroundColor: i == section ? cs.primary : cs.onSurface),
+                    onPressed: () => setState(() => section = i),
+                    child: Text(label),
+                  ),
+                if (section == 0) ...[
+                  if (wide) SizedBox(width: box.maxWidth - 505),
+                  const VerticalDivider(indent: 8, endIndent: 8),
+                  PopupMenuButton<int>(
+                    tooltip: t('按列排序', 'Sort by column'),
+                    onSelected: (i) {
+                      descending = sort == i ? !descending : false;
+                      sort = i < 0 ? null : i;
+                      change(reset: true);
+                    },
+                    itemBuilder: (_) => [
+                      PopupMenuItem(value: -1, child: Text(t('原始顺序', 'Original order'))),
+                      for (final (i, col) in columns.indexed) PopupMenuItem(value: i, child: Text(col.name)),
+                    ],
+                    child: Row(
+                      children: [
+                        const Icon(Icons.sort, size: 17),
+                        const SizedBox(width: 4),
+                        Text(sort == null ? t('排序', 'Sort') : '${columns[sort!].name} ${descending ? "↓" : "↑"}'),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  SizedBox(
+                    width: 186,
+                    height: 28,
+                    child: TextFormField(
+                      initialValue: filter,
+                      style: Theme.of(context).textTheme.bodySmall,
+                      decoration: InputDecoration(
+                        hintText: t('筛选当前结果', 'Filter results'),
+                        prefixIcon: const Icon(Icons.search, size: 16),
+                        isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+                        border: const OutlineInputBorder(),
+                      ),
+                      onChanged: (v) {
+                        filter = v.toLowerCase();
+                        change(reset: true);
+                      },
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        const PixelDivider(),
+        Expanded(
+          child: switch (section) {
+            1 => ListView.builder(
+              itemCount: columns.length,
+              itemBuilder: (_, i) => ListTile(
+                dense: true,
+                leading: Text('${i + 1}'),
+                title: SelectableText(columns[i].name),
+                trailing: Text(columns[i].dataType().name),
+              ),
+            ),
+            2 => SingleChildScrollView(padding: const EdgeInsets.all(12), child: SelectableText(model.query ?? '')),
+            _ => DataGrid(
+              key: ObjectKey(grid!),
+              controller: grid!,
+              rowOffset: start,
+              onCellTap: (p) {
+                if (p.columnIndex < 0) return;
+                ref
+                    .read(sessionDrawerServicesProvider(model.resultId.sessionId).notifier)
+                    .showSQLResult(result: visible[p.rowIndex].values[p.columnIndex], column: columns[p.columnIndex]);
+              },
+            ),
+          },
+        ),
+        if (section == 0) ...[
+          const PixelDivider(),
+          SizedBox(
+            height: wide ? 48 : 34,
+            child: Row(
+              children: [
+                if (wide)
+                  IconButton(onPressed: page > 0 ? () => change() : null, icon: const Icon(Icons.first_page, size: 18)),
+                IconButton(
+                  onPressed: page > 0 ? () => change(next: page - 1) : null,
+                  icon: const Icon(Icons.chevron_left, size: 17),
+                ),
+                if (wide)
+                  for (int i = firstPage; i < pages && i < firstPage + 5; i++)
+                    TextButton(
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(38, 30),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                        backgroundColor: i == page ? cs.primary : null,
+                        foregroundColor: i == page ? cs.onPrimary : cs.onSurface,
+                      ),
+                      onPressed: () => change(next: i),
+                      child: Text('${i + 1}'),
+                    )
+                else
+                  Text('${page + 1} / $pages'),
+                IconButton(
+                  onPressed: page + 1 < pages ? () => change(next: page + 1) : null,
+                  icon: const Icon(Icons.chevron_right, size: 17),
+                ),
+                if (wide)
+                  IconButton(
+                    onPressed: page + 1 < pages ? () => change(next: pages - 1) : null,
+                    icon: const Icon(Icons.last_page, size: 18),
+                  ),
+                const Spacer(),
+                DropdownButton<int>(
+                  value: size,
+                  underline: const SizedBox.shrink(),
+                  isDense: true,
+                  items: [
+                    for (final n in [50, 100, 200, 500])
+                      DropdownMenuItem(value: n, child: Text('$n ${t("行", "rows")}')),
+                  ],
+                  onChanged: (n) {
+                    if (n != null) {
+                      size = n;
+                      change();
+                    }
+                  },
+                ),
+                const SizedBox(width: 10),
+                Text('${rows.length} ${t("行", "rows")}'),
+                const SizedBox(width: 12),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
   }
 }

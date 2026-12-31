@@ -3,17 +3,17 @@ import 'package:sql_parser/parser.dart';
 
 // 枚举类型颜色
 class SQLHighlightColor {
-  static const keyword = Color(0xffa626a4);
-  static const comment = Color(0xffa0a1a7);
+  static const keyword = Color(0xff2456dc);
+  static const comment = Color(0xff788494);
   static const singleQValue = Color(0xff50a14f);
   static const doubleQValue = Color(0xff50a14f);
-  static const number = Color(0xff986801);
+  static const number = Color(0xff228846);
   static const ident = Color(0xff4078f2);
   static const backQValue = Color(0xff4078f2);
 }
 
 const sqlLightTheme = {
-  TokenType.keyword: TextStyle(color: SQLHighlightColor.keyword),
+  TokenType.keyword: TextStyle(color: SQLHighlightColor.keyword, fontWeight: FontWeight.w700),
   TokenType.comment: TextStyle(
     color: SQLHighlightColor.comment,
     fontStyle: FontStyle.italic,
@@ -36,7 +36,7 @@ TextSpan getSQLHighlightTextSpan(DialectType dialectType, String text, {TextStyl
         .map<TextSpan>(
           (tok) => TextSpan(
             text: tok.content,
-            style: getStyle(tok.id) ?? defalutStyle,
+            style: tok.id == TokenType.ident ? defalutStyle : getStyle(tok.id) ?? defalutStyle,
           ),
         )
         .toList(),

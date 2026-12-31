@@ -161,7 +161,7 @@ class _SessionChatInputCardState extends ConsumerState<SessionChatInputCard> {
         padding: const EdgeInsets.fromLTRB(kSpacingSmall, kSpacingSmall, kSpacingSmall, kSpacingTiny),
         // 设置一个圆角
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerLow, // 输入框背景色
+          color: Theme.of(context).colorScheme.surfaceContainerLowest, // 输入框背景色
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: Theme.of(context).colorScheme.outlineVariant, // 输入框边框颜色
@@ -217,7 +217,9 @@ class _SessionChatInputCardState extends ConsumerState<SessionChatInputCard> {
                       )
                     : RectangleIconButton.small(
                         tooltip: AppLocalizations.of(context)!.button_tooltip_send_message,
-                        icon: Icons.send,
+                        icon: Icons.send_rounded,
+                        backgroundColor: Colors.deepPurpleAccent,
+                        iconColor: Colors.white,
                         onPressed: (widget.model.canSendMessage() && !hardStopped && _hasInputContent())
                             ? () => _sendMessage(widget.model.chatOverviewModel.id, widget.model)
                             : null,

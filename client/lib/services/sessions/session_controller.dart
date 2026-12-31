@@ -33,6 +33,8 @@ class SessionController {
   final TextEditingController aiChatModelSearchTextController;
   final ChatScrollController chatScrollController;
 
+  final expandResults = ValueNotifier(false);
+
   // drawer
   final KeepOffestScrollController metadataTreeScrollController;
   final TextEditingController metadataSearchController;
@@ -66,9 +68,24 @@ class SessionController {
     sqlEditorController.text = code;
 
     final controller = SessionController(
-      editorResultSplitViewCtrl: SplitViewController(secondSize: 500, firstMinSize: 100, secondMinSize: 140),
-      rightSidebarSplitViewCtrl: SplitViewController(secondSize: 400, firstMinSize: 300, secondMinSize: 360),
-      leftSidebarSplitViewCtrl: SplitViewController(secondSize: 220, firstMinSize: 720, secondMinSize: 200),
+      editorResultSplitViewCtrl: SplitViewController(
+        secondSize: 340,
+        initialSecondRatio: 0.69,
+        firstMinSize: 100,
+        secondMinSize: 140,
+      ),
+      rightSidebarSplitViewCtrl: SplitViewController(
+        secondSize: 460,
+        initialSecondRatio: 0.38,
+        firstMinSize: 350,
+        secondMinSize: 360,
+      ),
+      leftSidebarSplitViewCtrl: SplitViewController(
+        secondSize: 298,
+        initialSecondRatio: 0.188,
+        firstMinSize: 670,
+        secondMinSize: 200,
+      ),
       metadataDetailSplitViewCtrl: SplitViewController(
         secondSize: 0,
         firstMinSize: 80,
@@ -101,6 +118,7 @@ class SessionController {
 
   static void removeSessionController(SessionId sessionId) {
     if (cache.containsKey(sessionId)) {
+      cache[sessionId]!.expandResults.dispose();
       cache[sessionId]!.editorResultSplitViewCtrl.dispose();
       cache[sessionId]!.rightSidebarSplitViewCtrl.dispose();
       cache[sessionId]!.leftSidebarSplitViewCtrl.dispose();

@@ -19,6 +19,7 @@ class SessionStatusTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(selectedSessionDetailProvider);
     SessionStatusModel? model = ref.watch(selectedSessionStatusProvider);
     if (model == null) {
       return Container(
@@ -82,6 +83,16 @@ class SessionStatusTab extends ConsumerWidget {
                 ),
               ),
             ),
+          if (session?.instanceName != null)
+            Expanded(
+              child: Text(
+                [
+                  session!.instanceName!,
+                  if (session.currentSchema != null) session.currentSchema.toString(),
+                ].join('  /  '),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           if (model.resultId != null) ...[
             // affected rows
             divider(context),
@@ -108,7 +119,12 @@ class SessionStatusTab extends ConsumerWidget {
               tooltip: model.query ?? AppLocalizations.of(context)!.no_query_executed,
             ),
           ],
-          const Spacer(),
+          if (session?.instanceName == null) const Spacer(),
+          if (session?.dbType != null) ...[
+            divider(context),
+            Text(session!.dbType!.name.toUpperCase(), style: Theme.of(context).textTheme.labelMedium),
+            const SizedBox(width: 12),
+          ],
         ],
       ),
     );

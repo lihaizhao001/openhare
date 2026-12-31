@@ -46,24 +46,24 @@ DataNode buildDataValueNode(
   // 列不再挂到树上，只在详情区展示。
   return switch (node.type) {
     MetaType.database => DatabaseValueNode(
-        node.value,
-        metaType: MetaType.database,
-      ),
+      node.value,
+      metaType: MetaType.database,
+    ),
     MetaType.schema => SchemaValueNode(
-        node.value,
-        metaType: MetaType.schema,
-        database: database,
-      ),
+      node.value,
+      metaType: MetaType.schema,
+      database: database,
+    ),
     MetaType.table => TableValueNode(
-        node.value,
-        metaType: MetaType.table,
-        database: database,
-        schema: schema,
-      ),
+      node.value,
+      metaType: MetaType.table,
+      database: database,
+      schema: schema,
+    ),
     MetaType.instance => DataValueNode(
-        node.value,
-        metaType: MetaType.instance,
-      ),
+      node.value,
+      metaType: MetaType.instance,
+    ),
     MetaType.column => throw StateError('column is not a tree node'),
   };
 }
@@ -299,7 +299,7 @@ class FolderNode extends RootNode {
     final name = _name(context);
     return TooltipText(
       text: children.isNotEmpty ? "$name  [${_children.length}]" : name,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
         color: Theme.of(context).colorScheme.onSurface,
       ),
     );
@@ -404,7 +404,7 @@ class DataValueNode extends RootNode {
   Widget builder(BuildContext context, bool isOpen) {
     return TooltipText(
       text: name,
-      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
         color: isOpen ? Theme.of(context).colorScheme.onPrimaryContainer : Theme.of(context).colorScheme.onSurface,
       ),
     );
@@ -433,7 +433,7 @@ class DatabaseValueNode extends DataValueNode {
     return HugeIcon(
       size: kIconSizeSmall,
       icon: HugeIcons.strokeRoundedDatabase,
-      color: Colors.orangeAccent[100]!,
+      color: Theme.of(context).colorScheme.primary,
     );
   }
 }
@@ -460,7 +460,7 @@ class SchemaValueNode extends DataValueNode {
     return HugeIcon(
       size: kIconSizeSmall,
       icon: HugeIcons.strokeRoundedFolder01,
-      color: Colors.orangeAccent[100]!,
+      color: Theme.of(context).colorScheme.primary,
     );
   }
 }
@@ -487,7 +487,7 @@ class TableValueNode extends DataValueNode {
     return HugeIcon(
       size: kIconSizeSmall,
       icon: HugeIcons.strokeRoundedTable,
-      color: Colors.green[200]!,
+      color: Theme.of(context).colorScheme.primary,
     );
   }
 }
@@ -498,6 +498,7 @@ class DataTree extends StatefulWidget {
   final DataNode? selectedNode;
   final String filterQuery;
   final ValueChanged<DataNode>? onSelected;
+  final ValueChanged<DataNode>? onOpen;
 
   const DataTree({
     super.key,
@@ -506,6 +507,7 @@ class DataTree extends StatefulWidget {
     this.selectedNode,
     this.filterQuery = '',
     this.onSelected,
+    this.onOpen,
   });
 
   @override
@@ -513,8 +515,8 @@ class DataTree extends StatefulWidget {
 }
 
 class _DataTreeState extends State<DataTree> {
-  static const double _rowHeight = 25;
-  static const double _indentPerLevel = 4;
+  static const double _rowHeight = 34;
+  static const double _indentPerLevel = 17;
 
   DataTreeController? _filteredController;
 
@@ -527,8 +529,7 @@ class _DataTreeState extends State<DataTree> {
   @override
   void didUpdateWidget(covariant DataTree oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller ||
-        oldWidget.filterQuery != widget.filterQuery) {
+    if (oldWidget.controller != widget.controller || oldWidget.filterQuery != widget.filterQuery) {
       _syncFilterController();
     }
   }
@@ -546,8 +547,7 @@ class _DataTreeState extends State<DataTree> {
     if (q.isEmpty) return;
     _filteredController = DataTreeController(
       roots: widget.controller.roots.where((n) => n.matchesFilter(q)).toList(growable: false),
-      childrenProvider: (DataNode node) =>
-          node.children.where((c) => c.matchesFilter(q)).toList(growable: false),
+      childrenProvider: (DataNode node) => node.children.where((c) => c.matchesFilter(q)).toList(growable: false),
     );
     expandFilterMatches(_filteredController!, q);
   }
@@ -569,6 +569,7 @@ class _DataTreeState extends State<DataTree> {
       hasChildren: children.isNotEmpty,
       pinned: pinned,
       onToggleExpand: () => _handleToggleExpand(controller, node),
+      onOpen: node is TableValueNode ? () => widget.onOpen?.call(node) : null,
       onSelect: () {
         if (children.isNotEmpty) {
           _handleToggleExpand(controller, node);
@@ -680,6 +681,7 @@ class _TreeRow extends StatefulWidget {
   final bool pinned;
   final VoidCallback onToggleExpand;
   final VoidCallback onSelect;
+  final VoidCallback? onOpen;
 
   const _TreeRow({
     super.key,
@@ -693,6 +695,7 @@ class _TreeRow extends StatefulWidget {
     this.pinned = false,
     required this.onToggleExpand,
     required this.onSelect,
+    this.onOpen,
   });
 
   @override
@@ -734,6 +737,7 @@ class _TreeRowState extends State<_TreeRow> {
         color: bg ?? Colors.transparent,
         child: InkWell(
           onTap: widget.onSelect,
+          onDoubleTap: widget.onOpen,
           child: SizedBox(
             height: widget.height,
             width: double.infinity,
@@ -753,9 +757,7 @@ class _TreeRowState extends State<_TreeRow> {
                   )
                 else
                   const SizedBox(width: kIconSizeSmall),
-                (isOpen)
-                    ? widget.node.openIcons(context)
-                    : widget.node.closeIcons(context),
+                (isOpen) ? widget.node.openIcons(context) : widget.node.closeIcons(context),
                 const SizedBox(width: kSpacingTiny),
                 Expanded(
                   child: widget.node.builder(context, isOpen || widget.selected),

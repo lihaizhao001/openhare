@@ -102,11 +102,11 @@ class _CommonTabBarState extends State<CommonTabBar> {
         int start = 0;
         if (width < minWidth) {
           width = minWidth;
-          length = sumTabLength ~/ minWidth; // 取整
+          length = max(1, sumTabLength ~/ minWidth); // 取整
 
           start = widget.tabs.length - length;
           // 重新计算width, 让length个tab占据总宽度
-          width = sumTabLength / length;
+          width = max(minWidth, sumTabLength / length);
         }
 
         // todo: 统一成一个icon button
@@ -132,7 +132,7 @@ class _CommonTabBarState extends State<CommonTabBar> {
                       tabs: _buildItems(start),
                       child: moreTabIcon,
                     )
-                  : moreTabIcon,
+                  : null,
               footer: widget.addTab != null ? addTabWidget() : null,
               buildDefaultDragHandles: false,
               scrollDirection: Axis.horizontal,
@@ -303,10 +303,12 @@ class _CommonTabState extends State<CommonTab> {
                   height: widget.height ?? 40,
                   decoration: BoxDecoration(
                     color: color(),
-                    borderRadius: widget.style?.borderRadius ?? const BorderRadius.all(Radius.circular(10)),
-                    border: Border.all(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                      width: 0.5,
+                    borderRadius: widget.style?.borderRadius ?? const BorderRadius.vertical(top: Radius.circular(4)),
+                    border: Border(
+                      bottom: BorderSide(
+                        color: widget.selected ? Theme.of(context).colorScheme.primary : Colors.transparent,
+                        width: 2.5,
+                      ),
                     ),
                   ),
                   child: Row(

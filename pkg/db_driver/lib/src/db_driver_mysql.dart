@@ -77,16 +77,37 @@ class MySQLConnection extends GoImplConnection {
     return query('EXPLAIN $sql');
   }
 
-  static Future<BaseConnection> open(
-      {required ConnectValue meta, DatabaseRef? schema}) async {
+  static const tlsModeKey = 'mysqlTlsMode';
+  static const caFileKey = 'mysqlCaFile';
+
+  static String buildDsn(ConnectValue meta,
+      {DatabaseRef? schema, String? tlsServerName}) {
     final database = schema?.databaseName() ?? meta.getValue("database", "");
     final host = meta.getHost();
     final port = meta.getPort() ?? 3306;
     final user = meta.user;
     final password = meta.password;
 
-    final dsn = '$user:$password@tcp($host:$port)/$database';
+    final caFile = meta.getValue(caFileKey).trim();
+    final mode = meta.getValue(tlsModeKey);
+    final tls = switch (mode) {
+      '' || 'disabled' => '',
+      'preferred' => '?tls=preferred',
+      'verify' || 'verify-ca' => Uri(queryParameters: {
+          'tls': 'true',
+          if (mode == 'verify-ca') 'openhareVerifyCA': 'true',
+          if (caFile.isNotEmpty) 'openhareCA': caFile,
+          if (tlsServerName != null) 'openhareServerName': tlsServerName,
+        }).toString(),
+      'skip-verify' => '?tls=skip-verify',
+      _ => throw const FormatException('Invalid MySQL TLS mode'),
+    };
+    return '$user:$password@tcp($host:$port)/${Uri.encodeComponent(database)}$tls';
+  }
 
+  static Future<BaseConnection> open(
+      {required ConnectValue meta, DatabaseRef? schema, String? tlsServerName}) async {
+    final dsn = buildDsn(meta, schema: schema, tlsServerName: tlsServerName);
     final conn = await impl.ImplConnection.openMysql(dsn);
     final mc = MySQLConnection(conn);
     return mc;

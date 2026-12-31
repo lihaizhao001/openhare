@@ -1,18 +1,15 @@
 import 'package:client/models/sessions.dart';
 import 'package:client/screens/instances/instance_tables.dart';
-import 'package:client/screens/page_skeleton.dart';
 import 'package:client/screens/settings/settings.dart';
 import 'package:client/screens/about/about.dart';
 import 'package:client/screens/sessions/sessions.dart';
 import 'package:client/services/sessions/sessions.dart';
 import 'package:client/services/settings/settings.dart';
-import 'package:client/widgets/const.dart';
 import 'package:client/widgets/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:client/l10n/app_localizations.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:client/screens/tasks/task.dart';
@@ -97,149 +94,6 @@ class App extends HookConsumerWidget {
 }
 
 String lastInstancePage = "/instances/list";
-
-class ScaffoldWithNavRail extends StatefulWidget {
-  final Widget child;
-
-  const ScaffoldWithNavRail({
-    super.key,
-    required this.child,
-  });
-
-  @override
-  State<ScaffoldWithNavRail> createState() => _ScaffoldWithNavRailState();
-}
-
-class _ScaffoldWithNavRailState extends State<ScaffoldWithNavRail> {
-  bool extended = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: <Widget>[
-        MoveWindows(
-          child: NavigationRail(
-            minWidth: navigationRailWidth,
-            backgroundColor: Theme.of(context).colorScheme.surfaceContainerLowest, // navigation color
-            useIndicator: true,
-            selectedIndex: _calculateSelectedIndex(context),
-            onDestinationSelected: (value) {
-              _onItemTapped(value, context);
-            },
-            extended: extended,
-            leading: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: tabbarHeight),
-                GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      extended = !extended;
-                    });
-                  },
-                  child: extended
-                      ? const Icon(Icons.menu_open, size: kIconSizeMedium)
-                      : const Icon(Icons.menu, size: kIconSizeMedium),
-                ),
-              ],
-            ),
-            destinations: [
-              NavigationRailDestination(
-                icon: const Icon(Icons.personal_video),
-                label: Text(
-                  AppLocalizations.of(context)!.sessions,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              NavigationRailDestination(
-                icon: const Icon(Icons.schedule),
-                label: Text(
-                  AppLocalizations.of(context)!.scheduled_task,
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              NavigationRailDestination(
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedDatabase,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant, // navigation rail 默认icon颜色
-                ),
-                label: Center(
-                  child: Text(
-                    AppLocalizations.of(context)!.db_instance,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              NavigationRailDestination(
-                icon: const Icon(Icons.settings),
-                label: Center(
-                  child: Text(
-                    AppLocalizations.of(context)!.settings,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
-              // About 页面
-              NavigationRailDestination(
-                icon: const Icon(Icons.info_outline),
-                label: Center(
-                  child: Text(
-                    AppLocalizations.of(context)!.about,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Expanded(child: widget.child),
-      ],
-    );
-  }
-
-  static int _calculateSelectedIndex(BuildContext context) {
-    final String location = GoRouterState.of(context).uri.path;
-    if (location.startsWith('/sessions')) {
-      return 0;
-    }
-    if (location.startsWith('/tasks')) {
-      return 1;
-    }
-    if (location.startsWith('/instances')) {
-      return 2;
-    }
-    if (location.startsWith('/settings')) {
-      return 3;
-    }
-    if (location.startsWith('/about')) {
-      return 4;
-    }
-    return 0;
-  }
-
-  void _onItemTapped(int index, BuildContext context) {
-    if (index == _ScaffoldWithNavRailState._calculateSelectedIndex(context)) {
-      return;
-    }
-    switch (index) {
-      case 0:
-        GoRouter.of(context).go('/sessions');
-        break;
-      case 1:
-        GoRouter.of(context).go('/tasks');
-        break;
-      case 2:
-        GoRouter.of(context).go('/instances');
-        break;
-      case 3:
-        GoRouter.of(context).go('/settings');
-        break;
-      case 4:
-        GoRouter.of(context).go('/about');
-        break;
-    }
-  }
-}
 
 class _WindowListener with WindowListener {
   final WidgetRef ref;

@@ -1,8 +1,8 @@
 import 'package:client/models/instances.dart';
 import 'package:client/services/instances/instances.dart';
 import 'package:client/widgets/const.dart';
-import 'package:client/widgets/button.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:db_driver/db_driver.dart';
 import 'package:collection/collection.dart';
@@ -282,7 +282,6 @@ class AddInstanceController extends ChangeNotifier {
     } catch (e) {
       isDatabaseConnectable = false;
       databaseConnectError = e.toString();
-      print(e);
     } finally {
       isDatabasePingDoing = false;
       notifyListeners();
@@ -379,8 +378,8 @@ class _AddInstanceWizardDialogState extends ConsumerState<_AddInstanceWizardDial
 
 /// 向导弹窗步骤 1：选择数据源
 class _AddInstanceWizardStep1 extends StatelessWidget {
-  static const double _tileWidth = 104;
-  static const double _tileHeight = 92;
+  static const double _tileWidth = 132;
+  static const double _tileHeight = 98;
 
   const _AddInstanceWizardStep1();
 
@@ -394,8 +393,8 @@ class _AddInstanceWizardStep1 extends StatelessWidget {
         color: Theme.of(context).colorScheme.onSurfaceVariant, // navigation rail 默认icon颜色
       ),
       subtitle: l10n.add_instance_wizard_step1_subtitle,
-      maxWidth: 960,
-      maxHeight: 720,
+      maxWidth: 800,
+      maxHeight: 350,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -439,15 +438,14 @@ class _AddInstanceWizardStep2 extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context)!;
     return CustomDialogWidget(
-      title: l10n.add_db_instance,
+      title: '${l10n.add_db_instance} · ${connectionMetaMap[addInstanceController.selectedDatabaseType]!.displayName}',
       titleIcon: Image.asset(
         connectionMetaMap[addInstanceController.selectedDatabaseType]!.logoAssertPath,
         width: kIconSizeMedium,
         height: kIconSizeMedium,
       ),
-      subtitle: l10n.add_instance_wizard_step2_subtitle,
-      maxWidth: 960,
-      maxHeight: 720,
+      maxWidth: 820,
+      maxHeight: 610,
       footerLeading: DbInstanceConnectionTestWidget(
         isDatabasePingDoing: addInstanceController.isDatabasePingDoing,
         isDatabaseConnectable: addInstanceController.isDatabaseConnectable,
@@ -469,7 +467,7 @@ class _AddInstanceWizardStep2 extends ConsumerWidget {
         SizedBox(width: kSpacingSmall),
         FilledButton(
           onPressed: () => _addInstanceWizardSubmitAndClose(ref, context, closeToList: true),
-          child: Text(l10n.submit),
+          child: Text(MaterialLocalizations.of(context).saveButtonLabel),
         ),
       ],
     );
@@ -528,7 +526,7 @@ class _DatabaseTypeCardState extends State<DatabaseTypeCard> {
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(kSpacingTiny, kSpacingTiny, kSpacingTiny, kSpacingSmall),
-                child: Text(widget.name),
+                child: FittedBox(fit: BoxFit.scaleDown, child: Text(widget.name, maxLines: 1)),
               ),
             ],
           ),
@@ -652,6 +650,38 @@ class InstanceFormWidget extends StatelessWidget {
             ),
           );
         case CustomMeta():
+          if (meta.name == MySQLConnection.caFileKey) {
+            addSectionWidget(
+              meta.group,
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: fc.fieldControllers[MySQLConnection.tlsModeKey]!,
+                builder: (context, mode, _) => mode.text == 'verify' || mode.text == 'verify-ca'
+                    ? TrackedFilePathFormField(
+                        validationController: fc.formValidation,
+                        fieldName: meta.name,
+                        label: l10n.mysql_ca_file,
+                        controller: fc.fieldControllers[meta.name]!,
+                        pickTooltip: l10n.mysql_ca_pick,
+                        allowedExtensions: const ['pem', 'crt', 'cer', 'der'],
+                      )
+                    : mode.text == 'skip-verify'
+                    ? Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          Localizations.localeOf(context).languageCode == 'zh'
+                              ? '连接始终加密，无需指定 CA 证书。此模式不验证服务器身份。'
+                              : 'Encrypted without verifying the server identity. No CA file required.',
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            );
+            continue;
+          }
+          final isMysqlTls = meta.name == MySQLConnection.tlsModeKey;
           final useEnum =
               meta.type == SettingMetaType.enumValue && meta.enumValues != null && meta.enumValues!.isNotEmpty;
           addSectionWidget(
@@ -661,11 +691,22 @@ class InstanceFormWidget extends StatelessWidget {
                     validationController: fc.formValidation,
                     fieldName: meta.name,
                     isRequired: meta.isRequired,
-                    label: meta.name,
+                    label: isMysqlTls ? l10n.mysql_tls_mode : meta.name,
+                    labels: isMysqlTls
+                        ? {
+                            'preferred': l10n.mysql_tls_preferred,
+                            'skip-verify': l10n.mysql_tls_skip_verify,
+                            'verify-ca': l10n.mysql_tls_verify_ca,
+                            'verify': l10n.mysql_tls_verify,
+                            'disabled': l10n.mysql_tls_disabled,
+                          }
+                        : null,
                     controller: c.selectedDatabaseFormController.fieldControllers[meta.name]!,
                     enumValues: meta.enumValues!,
                     defaultValue: meta.defaultValue,
-                    helperText: meta.comment,
+                    helperText: isMysqlTls && (c.databaseConnectError?.contains('unknown authority') ?? false)
+                        ? l10n.mysql_ca_hint
+                        : meta.comment,
                   )
                 : TrackedTextFormField(
                     validationController: fc.formValidation,
@@ -690,7 +731,8 @@ class InstanceFormWidget extends StatelessWidget {
       ),
     );
     final cs = Theme.of(context).colorScheme;
-    return AnchorTabScrollLayout(
+    return _ConnectionTabs(
+      key: ValueKey(c.selectedDatabaseType),
       sections: [
         for (final id in sections.keys)
           AnchorTabSection(
@@ -700,6 +742,60 @@ class InstanceFormWidget extends StatelessWidget {
             labelColor: fc.isGroupInvalid(id) ? cs.error : null,
             children: sections[id]!,
           ),
+      ],
+    );
+  }
+}
+
+class _ConnectionTabs extends StatefulWidget {
+  final List<AnchorTabSection> sections;
+  const _ConnectionTabs({super.key, required this.sections});
+  @override
+  State<_ConnectionTabs> createState() => _ConnectionTabsState();
+}
+
+class _ConnectionTabsState extends State<_ConnectionTabs> {
+  int current = 0;
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final (index, section) in widget.sections.indexed)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 20, 6),
+                child: UnderlineNavTab(
+                  label: section.label,
+                  selected: current == index,
+                  labelColor: section.labelColor,
+                  onTap: () => setState(() => current = index),
+                ),
+              ),
+          ],
+        ),
+        const Divider(height: 1),
+        Expanded(
+          child: IndexedStack(
+            index: current,
+            children: [
+              for (final section in widget.sections)
+                SingleChildScrollView(
+                  primary: false,
+                  padding: const EdgeInsets.fromLTRB(4, 16, 18, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (section.description != null && section.id != settingMetaGroupBase)
+                        Padding(padding: const EdgeInsets.only(bottom: 12), child: Text(section.description!)),
+                      for (final field in section.children)
+                        Padding(padding: const EdgeInsets.only(bottom: 9), child: field),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -865,13 +961,15 @@ class DbInstanceConnectionTestWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     final cs = Theme.of(context).colorScheme;
+    final error = databaseConnectError ?? '';
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        LinkButton(
-          text: l10n.db_instance_test,
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
           onPressed: isDatabasePingDoing ? null : onTestConnection,
+          child: Text(l10n.db_instance_test),
         ),
         const SizedBox(width: kSpacingSmall),
         if (isDatabasePingDoing)
@@ -890,12 +988,16 @@ class DbInstanceConnectionTestWidget extends StatelessWidget {
           ),
           const SizedBox(width: kSpacingTiny),
           Expanded(
-            child: Text(
-              databaseConnectError ?? '',
+            child: SelectableText(
+              error,
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: cs.error),
               maxLines: 3,
-              overflow: TextOverflow.ellipsis,
             ),
+          ),
+          IconButton(
+            tooltip: l10n.copy_connection_error,
+            icon: const Icon(Icons.copy, size: kIconSizeSmall),
+            onPressed: () => Clipboard.setData(ClipboardData(text: error)),
           ),
         ],
       ],

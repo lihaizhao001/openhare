@@ -1,6 +1,5 @@
 import 'package:client/models/sessions.dart';
 import 'package:client/services/sessions/sessions.dart';
-import 'package:client/widgets/const.dart';
 import 'package:client/widgets/dialog.dart';
 import 'package:client/widgets/loading.dart';
 import 'package:client/widgets/tab_widget.dart';
@@ -34,18 +33,18 @@ class SessionTabs extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     SessionDetailListModel model = ref.watch(sessionTabProvider);
     return Container(
-      padding: const EdgeInsets.only(top: kSpacingTiny, bottom: kSpacingTiny),
+      padding: const EdgeInsets.only(top: 2, bottom: 0),
       child: Row(
         children: [
           Expanded(
             child: CommonTabBar(
               tabStyle: CommonTabStyle(
-                minWidth: 90,
-                maxWidth: 160,
-                color: Theme.of(context).colorScheme.surfaceContainerLow, // session tab 背景色
-                selectedColor: Theme.of(context).colorScheme.primaryContainer, // session tab 选择的颜色
+                minWidth: 118,
+                maxWidth: 230,
+                color: Theme.of(context).colorScheme.surfaceContainer, // session tab 背景色
+                selectedColor: Theme.of(context).colorScheme.surfaceContainerLowest, // session tab 选择的颜色
                 hoverColor: Theme.of(context).colorScheme.surfaceContainer, // session tab 鼠标移入的颜色
-                borderRadius: const BorderRadius.all(Radius.circular(8)),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
               ),
               addTab: () {
                 ref.read(sessionsServicesProvider.notifier).newSession();

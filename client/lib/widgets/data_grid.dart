@@ -133,11 +133,24 @@ class DataGridColumn {
               child: DataTypeIcon(type: dataType, size: kIconSizeSmall),
             ),
           Expanded(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600, height: 1.25),
+                ),
+                if (dataType != null)
+                  Text(
+                    dataType.name.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, height: 1.3, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+              ],
             ),
           ),
         ],
@@ -179,7 +192,9 @@ class DataGridColumn {
       maxCellWidth += textPainter.width;
     }
 
-    final finalWidth = max(headerWidth, maxCellWidth);
+    final finalWidth = name.isEmpty && dataType == null
+        ? max(52.0, maxCellWidth)
+        : max(148.0, max(headerWidth, maxCellWidth) + 16);
 
     return RowSize(
       width: finalWidth.clamp(kMinColumnWidth, kMaxColumnWidth),
@@ -204,6 +219,7 @@ class DataGrid extends StatefulWidget {
 
   /// 表头的行高
   final double headerHeight;
+  final int rowOffset;
 
   /// 数据行的行高
   final double rowHeight;
@@ -223,8 +239,9 @@ class DataGrid extends StatefulWidget {
   const DataGrid({
     super.key,
     required this.controller,
-    this.rowHeight = 24.0,
-    this.headerHeight = 32.0,
+    this.rowOffset = 0,
+    this.rowHeight = 29.0,
+    this.headerHeight = 44.0,
     this.horizontalScrollGroup,
     this.verticalScrollGroup,
     this.onCellTap,
@@ -256,7 +273,8 @@ class _DataGridState extends State<DataGrid> {
       dataAlignment: Alignment.center,
       textColor: Theme.of(context).colorScheme.onSurfaceVariant, // line number 字体颜色
       cells: <DataGridCell>[
-        for (int i = 0; i < widget.controller.columns[0].cells.length; i++) DataGridCell(data: '${i + 1}'),
+        for (int i = 0; i < widget.controller.columns[0].cells.length; i++)
+          DataGridCell(data: '${widget.rowOffset + i + 1}'),
       ],
     );
   }
@@ -312,7 +330,8 @@ class _DataGridState extends State<DataGrid> {
 
   /// 构建表头
   Widget _buildHeader(BuildContext context) {
-    return SizedBox(
+    return Container(
+      color: Theme.of(context).colorScheme.surfaceContainerLow,
       height: widget.headerHeight,
       child: Row(
         children: [
@@ -586,7 +605,7 @@ class _DataGridCell extends StatelessWidget {
             child: Text(
               data,
               maxLines: 1,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: textColor),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: textColor),
               overflow: TextOverflow.ellipsis,
             ),
           ),
@@ -683,7 +702,8 @@ class _SelectionLayerPainter extends CustomPainter {
 
     // 绘制选中行的背景色（覆盖所有列）
     final rowBackgroundPaint = Paint()
-      ..color = colorScheme.surfaceContainerLow // 选中行背景色
+      ..color = colorScheme
+          .primaryContainer // 选中行背景色
       ..style = PaintingStyle.fill
       ..isAntiAlias = false;
 
@@ -701,7 +721,8 @@ class _SelectionLayerPainter extends CustomPainter {
 
     // 绘制选中单元格的内边框
     final selectedBorderPaint = Paint()
-      ..color = colorScheme.primary // 选中单元格内边框颜色
+      ..color = colorScheme
+          .primary // 选中单元格内边框颜色
       ..strokeWidth = borderWidth
       ..style = PaintingStyle.stroke
       ..isAntiAlias = false;

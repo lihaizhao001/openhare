@@ -6,7 +6,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:db_driver/db_driver.dart';
 import 'package:client/screens/instances/instance_add.dart';
 import 'package:client/l10n/app_localizations.dart';
-import 'package:hugeicons/hugeicons.dart';
 
 class UpdateInstanceController extends AddInstanceController {
   InstanceModel? instance;
@@ -47,7 +46,9 @@ class UpdateInstanceController extends AddInstanceController {
         case DescMeta():
           selectedDatabaseFormController.fieldControllers[meta.name]!.text = connectValue.desc;
         case CustomMeta():
-          selectedDatabaseFormController.fieldControllers[meta.name]!.text = connectValue.getValue(meta.name);
+          final value = connectValue.getValue(meta.name);
+          selectedDatabaseFormController.fieldControllers[meta.name]!.text =
+              meta.name == MySQLConnection.tlsModeKey && value.isEmpty ? 'disabled' : value;
       }
     }
     selectedDatabaseFormController.initQueryController.text = connectValue.initQueryText();
@@ -142,14 +143,14 @@ class _UpdateInstanceDialogState extends ConsumerState<_UpdateInstanceDialog> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return CustomDialog(
-      title: l10n.update_db_instance,
-      titleIcon: HugeIcon(
-        icon: HugeIcons.strokeRoundedDatabase,
-        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      title:
+          '${l10n.update_db_instance} · ${connectionMetaMap[updateInstanceController.selectedDatabaseType]!.displayName}',
+      titleIcon: Image.asset(
+        connectionMetaMap[updateInstanceController.selectedDatabaseType]!.logoAssertPath,
+        width: 23,
       ),
-      subtitle: '连接配置',
-      maxWidth: 960,
-      maxHeight: 720,
+      maxWidth: 820,
+      maxHeight: 610,
       footerLeading: DbInstanceConnectionTestWidget(
         isDatabasePingDoing: updateInstanceController.isDatabasePingDoing,
         isDatabaseConnectable: updateInstanceController.isDatabaseConnectable,
@@ -166,9 +167,14 @@ class _UpdateInstanceDialogState extends ConsumerState<_UpdateInstanceDialog> {
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
+        ),
+        const SizedBox(width: 10),
         FilledButton(
           onPressed: _submit,
-          child: Text(l10n.submit),
+          child: Text(MaterialLocalizations.of(context).saveButtonLabel),
         ),
       ],
     );

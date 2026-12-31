@@ -1,3 +1,4 @@
+import 'package:client/services/sessions/session_sql_result.dart';
 import 'package:client/l10n/app_localizations.dart';
 import 'package:client/models/sessions.dart';
 import 'package:client/screens/sessions/session_operation_bar.dart';
@@ -48,7 +49,7 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
           color: Theme.of(context).colorScheme.errorContainer,
         ),
         const SizedBox(height: kSpacingSmall),
-        Text(error),
+        Flexible(child: SingleChildScrollView(child: SelectableText(error))),
         RectangleIconButton.medium(
           icon: Icons.refresh,
           onPressed: () {
@@ -60,8 +61,7 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
   }
 
   List<MetaDataNode> _relationItems(DataValueNode node) {
-    return ref.read(selectedSessionMetadataProvider.notifier).findCachedRelation(node)?.items ??
-        const [];
+    return ref.read(selectedSessionMetadataProvider.notifier).findCachedRelation(node)?.items ?? const [];
   }
 
   bool _showsDetailList(DataValueNode node) {
@@ -91,6 +91,7 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
       }
       return;
     }
+    ref.read(selectedSessionControllerProvider).expandResults.value = true;
     await ref.read(selectedSessionMetadataProvider.notifier).viewRelationData(session.sessionId, node);
   }
 
@@ -100,8 +101,7 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
     await _copyText(sql);
   }
 
-  DatabaseType get _dbType =>
-      ref.read(selectedSessionDetailProvider)?.dbType ?? DatabaseType.mysql;
+  DatabaseType get _dbType => ref.read(selectedSessionDetailProvider)?.dbType ?? DatabaseType.mysql;
 
   Future<void> _copyText(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -171,6 +171,7 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
                     color: Theme.of(context).colorScheme.outlineVariant,
                   ),
                 ),
+                hintText: Localizations.localeOf(context).languageCode == 'zh' ? '筛选对象…' : 'Filter objects…',
                 controller: search,
                 onChanged: (_) => setState(() {}),
                 trailing: [
@@ -305,13 +306,26 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
         more = _moreMenu(
           context,
           [
-            if (_supportsInsertSql)
-              (value: 'insert', label: l10n.metadata_tree_action_insert_tpl),
+            if (_dbType == DatabaseType.mysql) (value: 'ddl', label: 'DDL · SHOW CREATE TABLE'),
+            if (_supportsInsertSql) (value: 'insert', label: l10n.metadata_tree_action_insert_tpl),
             (value: 'copy_simple', label: l10n.metadata_tree_copy_name),
             (value: 'copy_qualified', label: l10n.metadata_tree_copy_qualified),
           ],
           (v) {
             switch (v) {
+              case 'ddl':
+                final bar = ref.read(sessionOpBarProvider);
+                if (bar == null) return;
+                if (!SQLConnectState.isIdle(bar.state)) {
+                  sessionOpBarConnectDialog(context, ref, bar);
+                  return;
+                }
+                final table = [
+                  if (node.database?.isNotEmpty == true) node.database!,
+                  node.name,
+                ].map(MySQLConnection.quoteIdent).join('.');
+                ref.read(selectedSessionControllerProvider).expandResults.value = true;
+                ref.read(sQLResultsServicesProvider.notifier).queryAddResult(bar.sessionId, 'SHOW CREATE TABLE $table');
               case 'insert':
                 _copyInsertTemplate(node);
               case 'copy_simple':
@@ -397,8 +411,8 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
       ],
     );
@@ -414,8 +428,8 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
             child: Text(
               '/',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
+                color: Theme.of(context).colorScheme.outline,
+              ),
             ),
           ),
         );
@@ -450,9 +464,9 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
       child: Text(
         label,
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w600,
-            ),
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }
@@ -498,8 +512,7 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
                       ),
                     )
                   else
-                    for (final col in detailColumns)
-                      SizedBox(height: _colRowHeight, child: _columnRow(context, col)),
+                    for (final col in detailColumns) SizedBox(height: _colRowHeight, child: _columnRow(context, col)),
                 ],
               ),
             ),
@@ -551,6 +564,12 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
       selectedNode: selected,
       filterQuery: filterQuery,
       onSelected: _onSelected,
+      onOpen: (node) {
+        if (node is TableValueNode && _supportsSelectSql) {
+          _onSelected(node);
+          _viewData(context, node);
+        }
+      },
     );
   }
 
@@ -577,9 +596,7 @@ class _SessionDrawerMetadataState extends ConsumerState<SessionDrawerMetadata> {
               sessionController,
               selected,
             ),
-            second: selectedValue == null
-                ? const SizedBox.shrink()
-                : _detailPanel(context, selectedValue),
+            second: selectedValue == null ? const SizedBox.shrink() : _detailPanel(context, selectedValue),
           ),
         ),
       ],

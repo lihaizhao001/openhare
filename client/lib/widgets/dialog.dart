@@ -139,7 +139,7 @@ class CustomDialogWidget extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surfaceContainerLowest, // 对话框默认背景色
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(8),
         ),
         padding: const EdgeInsets.fromLTRB(
           kSpacingMedium,
@@ -156,7 +156,7 @@ class CustomDialogWidget extends StatelessWidget {
                 final cs = theme.colorScheme;
                 final textTheme = theme.textTheme;
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: kSpacingSmall, right: 0),
+                  padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -205,9 +205,9 @@ class CustomDialogWidget extends StatelessWidget {
                 );
               },
             ),
-            const SizedBox(height: kSpacingMedium),
+            const Divider(height: 12),
             Expanded(child: body),
-            const SizedBox(height: kSpacingMedium),
+            const Divider(height: 14),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               mainAxisAlignment: footerLeading == null ? MainAxisAlignment.end : MainAxisAlignment.start,

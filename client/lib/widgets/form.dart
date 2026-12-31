@@ -184,7 +184,7 @@ class TrackedTextFormField extends TrackedFormFieldWidget {
     final radius = BorderRadius.circular(4);
     final enabledBorder = OutlineInputBorder(
       borderRadius: radius,
-      borderSide: BorderSide(color: cs.outlineVariant),
+      borderSide: BorderSide(color: cs.outline),
     );
     final focusedBorder = OutlineInputBorder(
       borderRadius: radius,
@@ -198,9 +198,10 @@ class TrackedTextFormField extends TrackedFormFieldWidget {
       isDense: true,
       isCollapsed: false,
       filled: true,
-      fillColor: cs.surfaceContainerLow,
+      fillColor: cs.surfaceContainerLowest,
       hintText: hintText,
-      contentPadding: contentPadding,
+      contentPadding: contentPadding ?? const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 30),
       helperText: helperText,
       suffixIcon: suffixIcon,
       border: enabledBorder,
@@ -312,6 +313,49 @@ class TrackedPasswordFormField extends TrackedTextFormField {
     super.minHeight,
     super.readOnly,
   }) : super(obscureText: true);
+
+  @override
+  Widget build(BuildContext context) {
+    return _PasswordInput(key: ObjectKey(controller), field: this);
+  }
+}
+
+class _PasswordInput extends StatefulWidget {
+  final TrackedPasswordFormField field;
+  const _PasswordInput({super.key, required this.field});
+  @override
+  State<_PasswordInput> createState() => _PasswordInputState();
+}
+
+class _PasswordInputState extends State<_PasswordInput> {
+  bool hidden = true;
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.field;
+    return TrackedTextFormField(
+      validationController: f.validationController,
+      fieldName: f.fieldName,
+      label: f.label,
+      validator: f.validator,
+      controller: f.controller,
+      readOnly: f.readOnly,
+      isRequired: f.isRequired,
+      obscureText: hidden,
+      contentPadding: f.contentPadding,
+      minHeight: f.minHeight,
+      suffixIcon:
+          f.buildSuffix(context) ??
+          IconButton(
+            padding: EdgeInsets.zero,
+            iconSize: 17,
+            tooltip: Localizations.localeOf(context).languageCode == 'zh'
+                ? (hidden ? '显示密码' : '隐藏密码')
+                : (hidden ? 'Show password' : 'Hide password'),
+            onPressed: () => setState(() => hidden = !hidden),
+            icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+          ),
+    );
+  }
 }
 
 class TrackedDescFormField extends TrackedTextFormField {
@@ -327,7 +371,7 @@ class TrackedDescFormField extends TrackedTextFormField {
   }) : super(
          maxLength: 100,
          maxLines: 2,
-         minHeight: 100,
+         minHeight: 76,
          contentPadding: const EdgeInsets.all(kSpacingSmall),
        );
 }
@@ -599,12 +643,14 @@ class TrackedHostPortFields extends StatelessWidget {
       context: context,
       label: hostLabel,
       isRequired: hostRequired || portRequired,
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(child: hostField),
-          const SizedBox(width: kSpacingTiny),
+          const SizedBox(width: 20),
+          Padding(padding: const EdgeInsets.only(top: 8, right: 10), child: Text(portLabel)),
+
           SizedBox(
             width: 96,
             child: TrackedTextFormField(

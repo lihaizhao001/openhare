@@ -2,10 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"database/sql/driver"
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"sync/atomic"
 	"time"
 
@@ -64,7 +67,7 @@ type mysqlRowsWithAffected interface {
 
 type mysqlConn struct {
 	conn       driver.Conn
-	dsn        string
+	connector  driver.Connector
 	connID     int64
 	killIssued atomic.Bool
 }
@@ -112,11 +115,7 @@ func (c *mysqlConn) KillQuery() error {
 		return nil
 	}
 	c.killIssued.Store(true)
-	connector, err := mysql.MySQLDriver{}.OpenConnector(c.dsn)
-	if err != nil {
-		return err
-	}
-	conn2, err := connector.Connect(context.Background())
+	conn2, err := c.connector.Connect(context.Background())
 	if err != nil {
 		return err
 	}
@@ -241,8 +240,69 @@ func (q *mysqlCur) NextRow() (*dbQueryRow, bool, error) {
 	return &dbQueryRow{values: values}, true, nil
 }
 
+func mysqlConfig(dsn string) (*mysql.Config, error) {
+	cfg, err := mysql.ParseDSN(dsn)
+	if err != nil {
+		return nil, err
+	}
+	// Consume local options before the driver sends Params as SQL variables.
+	caFile := cfg.Params["openhareCA"]
+	serverName := cfg.Params["openhareServerName"]
+	verifyCA := cfg.Params["openhareVerifyCA"] == "true"
+	delete(cfg.Params, "openhareVerifyCA")
+	delete(cfg.Params, "openhareCA")
+	delete(cfg.Params, "openhareServerName")
+	if caFile == "" && serverName == "" && !verifyCA {
+		return cfg, nil
+	}
+	if cfg.TLS == nil || cfg.TLS.InsecureSkipVerify {
+		return nil, errors.New("mysql: CA and server name require verified TLS")
+	}
+	if serverName != "" {
+		cfg.TLS.ServerName = serverName
+	}
+	if caFile != "" {
+		certs, err := os.ReadFile(caFile)
+		if err != nil {
+			return nil, fmt.Errorf("mysql: cannot read CA certificate: %w", err)
+		}
+		roots := x509.NewCertPool()
+		if !roots.AppendCertsFromPEM(certs) {
+			if cert, err := x509.ParseCertificate(certs); err == nil {
+				roots.AddCert(cert)
+			} else {
+				return nil, errors.New("mysql: invalid CA certificate (expected PEM or DER)")
+			}
+		}
+		cfg.TLS.RootCAs = roots
+	}
+	if verifyCA {
+		// VERIFY_CA validates the server chain without matching its DNS/IP name.
+		roots := cfg.TLS.RootCAs
+		cfg.TLS.InsecureSkipVerify = true
+		cfg.TLS.VerifyConnection = func(state tls.ConnectionState) error {
+			if len(state.PeerCertificates) == 0 {
+				return errors.New("mysql: server certificate missing")
+			}
+			intermediates := x509.NewCertPool()
+			for _, cert := range state.PeerCertificates[1:] {
+				intermediates.AddCert(cert)
+			}
+			_, err := state.PeerCertificates[0].Verify(x509.VerifyOptions{
+				Roots: roots, Intermediates: intermediates,
+			})
+			return err
+		}
+	}
+	return cfg, nil
+}
+
 func openMysqlConn(dsn string) (driverConn, error) {
-	connector, err := mysql.MySQLDriver{}.OpenConnector(dsn)
+	cfg, err := mysqlConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	connector, err := mysql.NewConnector(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +322,7 @@ func openMysqlConn(dsn string) (driverConn, error) {
 		}
 	}
 
-	mc := &mysqlConn{conn: conn, dsn: dsn}
+	mc := &mysqlConn{conn: conn, connector: connector}
 	if err := mc.loadConnID(); err != nil {
 		_ = conn.Close()
 		return nil, err

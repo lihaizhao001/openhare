@@ -11,11 +11,31 @@ import "package:google_fonts/google_fonts.dart";
 
 ThemeData defaultTheme(String theme) {
   final baseTextTheme = theme == "dark" ? ThemeData.dark().textTheme : ThemeData.light().textTheme;
-  final textTheme = GoogleFonts.notoSansScTextTheme(baseTextTheme);
+  final base = GoogleFonts.notoSansScTextTheme(baseTextTheme);
+  final textTheme = base.copyWith(
+    bodyMedium: base.bodyMedium?.copyWith(fontSize: 15),
+    bodySmall: base.bodySmall?.copyWith(fontSize: 13),
+  );
   final primaryTextTheme = GoogleFonts.notoSansScTextTheme(baseTextTheme);
 
   return ThemeData(
     useMaterial3: true,
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        foregroundColor: theme == 'dark' ? MaterialTheme.darkScheme().onSurface : MaterialTheme.lightScheme().onSurface,
+        minimumSize: const Size(40, 30),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      ),
+    ),
+    searchBarTheme: SearchBarThemeData(
+      shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(5))),
+    ),
     fontFamily: GoogleFonts.notoSansSc().fontFamily,
     colorScheme: theme == "dark" ? MaterialTheme.darkScheme() : MaterialTheme.lightScheme(),
     dividerColor: theme == "dark" ? MaterialTheme.darkScheme().outlineVariant : const Color(0xffE0E3E7),
@@ -35,10 +55,10 @@ class MaterialTheme {
   static ColorScheme lightScheme() {
     return const ColorScheme(
       brightness: Brightness.light,
-      primary: Color(0xff3a6ea5),
-      surfaceTint: Color(0xff3a6ea5),
+      primary: Color(0xff1261db),
+      surfaceTint: Color(0xff1261db),
       onPrimary: Color(0xffffffff),
-      primaryContainer: Color(0xffdce6f2),
+      primaryContainer: Color(0xffd9eaff),
       onPrimaryContainer: Color(0xff27496b),
       secondary: Color(0xff5f6772),
       onSecondary: Color(0xffffffff),
@@ -52,11 +72,11 @@ class MaterialTheme {
       onError: Color(0xffffffff),
       errorContainer: Color(0xffffdad6),
       onErrorContainer: Color(0xff93000a),
-      surface: Color(0xfff6f6f5),
-      onSurface: Color(0xff2b2b2b),
-      onSurfaceVariant: Color(0xff636363),
-      outline: Color(0xffCBCBCB),
-      outlineVariant: Color(0xffECEDEF),
+      surface: Color(0xfff6f9fd),
+      onSurface: Color(0xff182333),
+      onSurfaceVariant: Color(0xff526279),
+      outline: Color(0xffa8b6ca),
+      outlineVariant: Color(0xffd1dae7),
       shadow: Color(0xff000000),
       scrim: Color(0xff000000),
       inverseSurface: Color(0xff2a2a2a),
@@ -76,9 +96,9 @@ class MaterialTheme {
       surfaceDim: Color(0xffdfdfde),
       surfaceBright: Color(0xffffffff),
       surfaceContainerLowest: Color(0xffffffff),
-      surfaceContainerLow: Color(0xffF9F9FB),
-      surfaceContainer: Color(0xffF1F2F7),
-      surfaceContainerHigh: Color(0xffe8e8e7),
+      surfaceContainerLow: Color(0xfff5f8fc),
+      surfaceContainer: Color(0xffeaf1fa),
+      surfaceContainerHigh: Color(0xffe0eaf7),
       surfaceContainerHighest: Color(0xffe1e1e0),
     );
   }
@@ -106,7 +126,7 @@ class MaterialTheme {
       surface: Color(0xff262626),
       onSurface: Color(0xffb2b6bc),
       onSurfaceVariant: Color(0xff8f8f8f),
-      outline: Color(0xff5e5e5e), 
+      outline: Color(0xff5e5e5e),
       outlineVariant: Color(0xff474747),
       shadow: Color(0xff000000),
       scrim: Color(0xff000000),
